@@ -27,7 +27,7 @@ where = ["src"]
 include = ["supermarket_receipt_api*"]
 
 [tool.pytest.ini_options]
-testpaths = ["test"]
+testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.ruff]
