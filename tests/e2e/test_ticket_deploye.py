@@ -8,7 +8,9 @@ import pytest
 
 BASE_URL = os.environ.get("E2E_BASE_URL")
 
-pytestmark = pytest.mark.skipif(not BASE_URL, reason="E2E_BASE_URL non définie : aucune API déployée")
+pytestmark = pytest.mark.skipif(
+    not BASE_URL, reason="E2E_BASE_URL non définie : aucune API déployée"
+)
 
 
 def test_ticket_500_g_de_pommes() -> None:
