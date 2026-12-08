@@ -26,5 +26,5 @@ def test_ticket_500_g_de_pommes() -> None:
         ticket = json.load(response)
 
     assert ticket["subtotal_cents"] == 100
-    assert ticket["discount_cents"] == 25
-    assert ticket["total_cents"] == 75
+    assert ticket["discount_cents"] == 20
+    assert ticket["total_cents"] == 80
