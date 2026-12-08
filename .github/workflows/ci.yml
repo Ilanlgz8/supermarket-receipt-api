@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
@@ -140,3 +142,30 @@ jobs:
 
       - name: Publier l'image
         run: docker push "$IMAGE"
+
+  deploy:
+    name: Deployer en local
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_LOCAL_DEPLOY == 'true'
+    runs-on: [self-hosted, docker-td]
+    concurrency:
+      group: deploiement-local
+      cancel-in-progress: false
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Telecharger l'image du commit
+        run: docker compose pull api
+
+      - name: Lancer l'API et PostgreSQL
+        run: docker compose up -d --wait
+
+      - name: Verifier la version livree
+        run: |
+          version=$(curl -fsS http://127.0.0.1:8000/version)
+          echo "Version servie : $version"
+          echo "$version" | grep -q "\"$IMAGE_TAG\""
