@@ -1,0 +1,7 @@
+.venv
+.git
+__pycache__
+tests
+htmlcov
+.pytest_cache
+.ruff_cache

@@ -1,8 +1,9 @@
-
 name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
@@ -106,3 +107,65 @@ jobs:
           test -f rapports/htmlcov/index.html
           find distribution/ -name "*.whl" | grep -q .
           find distribution/ -name "*.tar.gz" | grep -q .
+
+  image:
+    name: Image Docker
+    needs: verification
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/ilanlgz8/supermarket-api:${{ github.sha }}
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Construire l'image de test
+        run: docker build -f Dockerfile.test -t supermarket-api:test .
+
+      - name: Lancer les tests dans Docker
+        run: docker run --rm supermarket-api:test
+
+      - name: Construire l'image de l'API
+        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t "$IMAGE" .
+
+      - name: Verifier l'image avec PostgreSQL
+        run: bash scripts/verify-image.sh "$IMAGE"
+
+      - name: Verifier la version dans l'image
+        run: test "$(docker run --rm "$IMAGE" printenv APP_VERSION)" = "${{ github.sha }}"
+
+      - name: Se connecter a GHCR
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publier l'image
+        run: docker push "$IMAGE"
+
+  deploy:
+    name: Deployer en local
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_LOCAL_DEPLOY == 'true'
+    runs-on: [self-hosted, docker-td]
+    concurrency:
+      group: deploiement-local
+      cancel-in-progress: false
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Telecharger l'image du commit
+        run: docker compose pull api
+
+      - name: Lancer l'API et PostgreSQL
+        run: docker compose up -d --wait
+
+      - name: Verifier la version livree
+        run: |
+          version=$(curl -fsS http://127.0.0.1:8000/version)
+          echo "Version servie : $version"
+          echo "$version" | grep -q "\"$IMAGE_TAG\""
