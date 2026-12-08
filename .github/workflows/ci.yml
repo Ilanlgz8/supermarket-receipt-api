@@ -1,4 +1,3 @@
-
 name: CI
 
 on:
@@ -106,3 +105,38 @@ jobs:
           test -f rapports/htmlcov/index.html
           find distribution/ -name "*.whl" | grep -q .
           find distribution/ -name "*.tar.gz" | grep -q .
+
+  image:
+    name: Image Docker
+    needs: verification
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/ilanlgz8/supermarket-api:${{ github.sha }}
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Construire l'image de test
+        run: docker build -f Dockerfile.test -t supermarket-api:test .
+
+      - name: Lancer les tests dans Docker
+        run: docker run --rm supermarket-api:test
+
+      - name: Construire l'image de l'API
+        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t "$IMAGE" .
+
+      - name: Verifier l'image avec PostgreSQL
+        run: bash scripts/verify-image.sh "$IMAGE"
+
+      - name: Verifier la version dans l'image
+        run: test "$(docker run --rm "$IMAGE" printenv APP_VERSION)" = "${{ github.sha }}"
+
+      - name: Se connecter a GHCR
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publier l'image
+        run: docker push "$IMAGE"
